@@ -66,6 +66,7 @@
 <body>
 
 <!-- ============ Page 2: sleepy ============ -->
+<audio id="snore" src="assets/snore.mp3" loop preload="auto"></audio>
 <section id="sleepy">
   <div class="stage">
     <div class="frame" id="frame">
@@ -121,8 +122,19 @@
     osc.start(t); lfo.start(t); n.start(t);
     osc.stop(t + 1.3); lfo.stop(t + 1.3); n.stop(t + 2.4);
   }
-  function startSnoring() { snoreOnce(); spawnZ(); snoreTimer = setInterval(() => { snoreOnce(); spawnZ(); }, 2800); }
-  function stopSnoring() { clearInterval(snoreTimer); }
+  const snoreEl = document.getElementById('snore');
+  let useSynth = false, zTimer;
+  function startSnoring() {
+    spawnZ(); zTimer = setInterval(spawnZ, 2800);
+    snoreEl.volume = 1;
+    snoreEl.play().catch(() => {           // file blocked or missing: fall back to synth
+      useSynth = true; snoreOnce(); snoreTimer = setInterval(snoreOnce, 2800);
+    });
+  }
+  function stopSnoring() {
+    clearInterval(zTimer); clearInterval(snoreTimer);
+    snoreEl.pause(); snoreEl.currentTime = 0;
+  }
   // startled "huh?!" wake-up blip
   function wakeSound() {
     const c = audio(), t = c.currentTime;
@@ -162,13 +174,12 @@
   let snoring = false;
   function begin() {
     if (snoring) return;
-    let c; try { c = audio(); } catch (e) { return; }
-    c.resume().then(() => {
-      if (snoring || c.state !== 'running') return;
+    snoreEl.play().then(() => {
+      if (snoring) return;
       snoring = true; startSnoring();
-    }).catch(() => {});
+    }).catch(() => {});                    // autoplay blocked: wait for the first touch
   }
-  window.addEventListener('load', () => { begin(); if (!snoring) spawnZ(); });
+  window.addEventListener('load', () => { begin(); spawnZ(); });
   ['pointerdown','touchstart','keydown'].forEach(ev =>
     document.addEventListener(ev, () => { audio(); begin(); }, { passive: true }));
 
