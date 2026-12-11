@@ -9,7 +9,7 @@
   html, body { height: 100%; font-family: Arial, Helvetica, sans-serif; background: #f2f4f7; color: #1a1a1a; }
 
   /* ---------- Notice page ---------- */
-  #notice { min-height: 100%; display: flex; flex-direction: column; align-items: center; padding: 24px 16px; }
+  #notice { display: none; min-height: 100%; flex-direction: column; align-items: center; padding: 24px 16px; }
   .header { width: 100%; max-width: 720px; background: #0b3d91; color: #fff; padding: 18px 20px; border-radius: 8px 8px 0 0; text-align: center; }
   .header h1 { font-size: 20px; letter-spacing: .3px; }
   .header p  { font-size: 13px; opacity: .85; margin-top: 4px; }
@@ -23,7 +23,7 @@
   .foot { margin-top: 18px; font-size: 12px; color: #888; text-align: center; }
 
   /* ---------- Sleepy page ---------- */
-  #sleepy { display: none; position: fixed; inset: 0; background: #000; overflow: hidden; }
+  #sleepy { display: block; position: fixed; inset: 0; background: #000; overflow: hidden; }
   #sleepy.show { display: block; }
   .stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
   .frame { position: relative; height: 100%; aspect-ratio: 3 / 4; max-width: 100%; }
@@ -65,21 +65,6 @@
 </head>
 <body>
 
-<!-- ============ Page 1: fake notice ============ -->
-<section id="notice">
-  <div class="header">
-    <h1>University of Calicut</h1>
-    <p>Pareeksha Bhavan &middot; Examination Results Portal</p>
-  </div>
-  <div class="card">
-    <span class="badge">NEW</span>
-    <h2>Fifth Semester FYUGP Result Published</h2>
-    <p>The results of the Fifth Semester FYUGP (Four Year Under Graduate Programme) examinations have been published. Click the button below to view your result.</p>
-    <button class="btn" id="checkBtn">View Result &rarr;</button>
-    <div class="foot">results.uoc.ac.in</div>
-  </div>
-</section>
-
 <!-- ============ Page 2: sleepy ============ -->
 <section id="sleepy">
   <div class="stage">
@@ -96,7 +81,6 @@
 <script>
 (() => {
   const RESULT_URL = 'https://results.uoc.ac.in/';
-  const notice = document.getElementById('notice');
   const sleepy = document.getElementById('sleepy');
   const frame  = document.getElementById('frame');
   const mouth  = document.getElementById('mouth');
@@ -173,13 +157,20 @@
   }
 
   /* ---------- Flow ---------- */
-  document.getElementById('checkBtn').addEventListener('click', () => {
-    audio();                      // unlock audio on the user gesture
-    notice.style.display = 'none';
-    sleepy.classList.add('show');
-    if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
-    startSnoring();
-  });
+  // Photo is visible from the first load. Browsers block sound until the
+  // visitor touches the page, so try at once and again on the first touch.
+  let snoring = false;
+  function begin() {
+    if (snoring) return;
+    let c; try { c = audio(); } catch (e) { return; }
+    c.resume().then(() => {
+      if (snoring || c.state !== 'running') return;
+      snoring = true; startSnoring();
+    }).catch(() => {});
+  }
+  window.addEventListener('load', () => { begin(); if (!snoring) spawnZ(); });
+  ['pointerdown','touchstart','keydown'].forEach(ev =>
+    document.addEventListener(ev, () => { audio(); begin(); }, { passive: true }));
 
   // double tap / double click on the mouth
   let lastTap = 0, woke = false;
